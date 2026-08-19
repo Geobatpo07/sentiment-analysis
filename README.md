@@ -1,6 +1,8 @@
-# Projet d'Analyse de Sentiment
+# 🧠 Freudz
 
-Ce projet implémente une application de classification de sentiment utilisant des algorithmes d'apprentissage automatique (Perceptron, Average Perceptron, Pegasos) avec une représentation *bag-of-words*. L'application permet d'analyser le sentiment d'avis (positif ou négatif) et fournit une interface web conviviale grâce à Flask.
+*Nommée en clin d'œil à Sigmund Freud : là où il interprétait les rêves, Freudz interprète vos avis.*
+
+Ce projet implémente une application de classification de sentiment utilisant des algorithmes d'apprentissage automatique (Perceptron, Average Perceptron, Pegasos) avec une représentation *bag-of-words*. L'application permet d'analyser le sentiment d'avis (positif ou négatif) et fournit une interface web conviviale grâce à Streamlit.
 
 ## Table des Matières
 
@@ -9,7 +11,7 @@ Ce projet implémente une application de classification de sentiment utilisant d
 - [Installation](#installation)
 - [Utilisation](#utilisation)
     - [Exécution en Console](#exécution-en-console)
-    - [Interface Web avec Flask](#interface-web-avec-flask)
+    - [Interface Web avec Streamlit](#interface-web-avec-streamlit)
 - [Tests](#tests)
 - [Contribuer](#contribuer)
 - [Licence](#licence)
@@ -29,12 +31,12 @@ Ce projet implémente une application de classification de sentiment utilisant d
   Extraction des mots les plus explicatifs (ceux ayant les plus forts poids dans le modèle).
 
 - **Interface Web :**  
-  Interface web conviviale développée avec Flask.
+  Interface web conviviale développée avec Streamlit.
 
 ## Prérequis
 
 - Python 3.6 ou supérieur
-- Les packages listés dans `requirements.txt` (ex. : `numpy`, `matplotlib`, `Flask`, `FastAPI`, `uvicorn`, etc.)
+- Les packages listés dans `requirements.txt` (ex. : `numpy`, `matplotlib`, `streamlit`, `duckdb`, etc.)
 
 ## Installation
 
@@ -72,9 +74,9 @@ Ce projet implémente une application de classification de sentiment utilisant d
   python main.py
 ```
 
-#### Interface Web avec Flask
+#### Interface Web avec Streamlit
 ```bash
-  python app/flask_app.py
+  streamlit run app/streamlit_app.py
 ```
 
 ## Tests
