@@ -3,6 +3,8 @@ from flask import Flask, render_template, request, redirect, url_for
 from pathlib import Path
 import src.project as p1
 import src.utils as utils
+import src.datastore as datastore
+import src.guardrails as guardrails
 import numpy as np
 import plotly.graph_objects as go
 import plotly.io as pio
@@ -20,14 +22,23 @@ app = Flask(__name__)
 current_dir = Path(__file__).resolve().parent
 data_dir = current_dir.parent / 'data'
 
+if not datastore.DB_PATH.exists():
+    raise SystemExit(
+        f"{datastore.DB_PATH} not found. Run `python migrate_to_duckdb.py` first "
+        "to build the DuckDB store from data/*.tsv."
+    )
+
+db_con = datastore.get_connection()
+datastore.init_schema(db_con)
+
 # ---------------------------------------------------------------------------
 # Cache the data loading to avoid reloading on every request
 # ---------------------------------------------------------------------------
 @lru_cache(maxsize=1)
 def load_all_data():
-    train_data = utils.load_data(str(data_dir / 'reviews_train.tsv'))
-    val_data = utils.load_data(str(data_dir / 'reviews_val.tsv'))
-    test_data = utils.load_data(str(data_dir / 'reviews_test.tsv'))
+    train_data = datastore.load_reviews(db_con, 'train')
+    val_data = datastore.load_reviews(db_con, 'val')
+    test_data = datastore.load_reviews(db_con, 'test')
 
     train_texts, train_labels = zip(*((sample['text'], sample['sentiment']) for sample in train_data))
     val_texts, val_labels = zip(*((sample['text'], sample['sentiment']) for sample in val_data))
@@ -36,8 +47,9 @@ def load_all_data():
 
 train_texts, train_labels, val_texts, val_labels, test_texts, test_labels = load_all_data()
 
-# Build dictionary (with stopwords removed)
-dictionary = p1.bag_of_words(train_texts, remove_stopword=True)
+# Reuses the vocabulary persisted by the last migration/build instead of
+# rebuilding it from scratch on every server start.
+dictionary = datastore.get_or_build_vocabulary(db_con, train_texts)
 
 # Extract bag-of-words features (using counts; binarize=False) and convert to float32
 train_bow_features = p1.extract_bow_feature_vectors(train_texts, dictionary).astype(np.float32)
@@ -76,8 +88,7 @@ def generate_plotly_plot(algo_name, param_name, param_vals, train_acc, val_acc):
 # Helper: Generate interactive Plotly plot as HTML for toy data
 # ---------------------------------------------------------------------------
 def generate_toy_plot(algo="Pegasos"):
-    toy_data_path = data_dir / 'toy_data.tsv'
-    toy_features, toy_labels = utils.load_toy_data(str(toy_data_path))
+    toy_features, toy_labels = datastore.load_toy_data(db_con)
 
     if algo == "Pegasos":
         T_toy = 10
@@ -174,6 +185,48 @@ def run_algorithm():
         else:
             return "No algorithm selected.", 400
     return render_template("run_algorithm.html")
+
+SENTIMENT_LABELS = {1: "Positif", -1: "Négatif"}
+
+
+@app.route("/analyze", methods=["GET", "POST"])
+def analyze():
+    if request.method != "POST":
+        return render_template("analyze.html")
+
+    text = request.form.get("text", "")
+    is_valid, reason = guardrails.validate_submission_text(text)
+    if not is_valid:
+        error = "Le texte est vide." if reason == "empty" else "Le texte est trop long (5000 caractères max)."
+        return render_template("analyze.html", error=error, text=text)
+
+    vec = p1.extract_bow_feature_vectors([text], dictionary)
+    predicted_sentiment = int(p1.classify(vec, theta, theta_0)[0])
+    score = float(np.dot(theta, vec[0]) + theta_0)
+
+    return render_template(
+        "analyze.html",
+        text=text,
+        predicted_sentiment=predicted_sentiment,
+        predicted_label=SENTIMENT_LABELS[predicted_sentiment],
+        score=score,
+    )
+
+
+@app.route("/analyze/save", methods=["POST"])
+def analyze_save():
+    text = request.form.get("text", "")
+    is_valid, reason = guardrails.validate_submission_text(text)
+    if not is_valid:
+        error = "Le texte est vide." if reason == "empty" else "Le texte est trop long (5000 caractères max)."
+        return render_template("analyze.html", error=error, text=text)
+
+    sentiment = int(request.form.get("sentiment", 0))
+    predicted_sentiment = int(request.form.get("predicted_sentiment", 0))
+    datastore.insert_feedback(db_con, text, sentiment, predicted_sentiment)
+
+    return render_template("analyze.html", saved=True, text=text, sentiment_label=SENTIMENT_LABELS[sentiment])
+
 
 def run_selected_algorithm(algo):
     data = (train_bow_features, train_labels, val_bow_features, val_labels)

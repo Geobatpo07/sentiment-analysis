@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Analyser un avis - Classification Project{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h1>Analyser le sentiment d'un avis</h1>
+    <p class="text-muted">Écrivez un avis ci-dessous : le modèle entraîné prédit s'il est positif ou négatif.</p>
+
+    {% if error %}
+    <div class="alert alert-danger">{{ error }}</div>
+    {% endif %}
+
+    {% if saved %}
+    <div class="alert alert-success">
+        Merci ! Votre avis a été enregistré ({{ sentiment_label }}) pour aider à améliorer le modèle plus tard.
+    </div>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('analyze') }}">
+        <div class="form-group">
+            <label for="text">Votre avis :</label>
+            <textarea class="form-control" id="text" name="text" rows="4" required>{{ text or '' }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Analyser</button>
+    </form>
+
+    {% if predicted_label %}
+    <div class="card mt-4">
+        <div class="card-body">
+            <h3 class="card-title">Résultat</h3>
+            <p class="card-text"><strong>Sentiment prédit :</strong> {{ predicted_label }}</p>
+            <p class="card-text"><strong>Score du modèle :</strong> {{ "%.3f"|format(score) }}
+                <small class="text-muted">(positif = plus le score est élevé, négatif = plus il est bas ; ce n'est pas une probabilité calibrée)</small>
+            </p>
+
+            <form method="POST" action="{{ url_for('analyze_save') }}">
+                <input type="hidden" name="text" value="{{ text }}">
+                <input type="hidden" name="predicted_sentiment" value="{{ predicted_sentiment }}">
+                <div class="form-group">
+                    <label>Sentiment réel (corrigez si le modèle s'est trompé) :</label><br>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="sentiment" id="sentiment_pos" value="1"
+                               {% if predicted_sentiment == 1 %}checked{% endif %}>
+                        <label class="form-check-label" for="sentiment_pos">Positif</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="sentiment" id="sentiment_neg" value="-1"
+                               {% if predicted_sentiment == -1 %}checked{% endif %}>
+                        <label class="form-check-label" for="sentiment_neg">Négatif</label>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success">Confirmer et enregistrer</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

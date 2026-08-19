@@ -55,6 +55,17 @@ Ce projet implémente une application de classification de sentiment utilisant d
     pip install -r requirements.txt
   ```
 
+4. **Construire la base DuckDB à partir des données :**
+  ```bash
+    python migrate_to_duckdb.py
+  ```
+  Ce script charge les fichiers `data/*.tsv` et `data/*.txt` dans
+  `data/sentiment.duckdb` (avis, toy data, stopwords) et construit le
+  vocabulaire bag-of-words persistant. Des garde-fous rejettent les mots
+  aberrants (trop longs, caractères répétés, trop rares ou trop fréquents)
+  dans une table de quarantaine (`rejected_words`) plutôt que de les
+  intégrer au vocabulaire. À relancer si les fichiers sources changent.
+
 ## Utilisation
 #### Exécution en Console:
 ```bash

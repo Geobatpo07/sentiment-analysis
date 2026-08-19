@@ -1,26 +1,32 @@
 import src.project as p1
+import src.datastore as datastore
 import src.utils as utils
-from pathlib import Path
 import numpy as np
 
 #-------------------------------------------------------------------------------
 # Data loading. There is no need to edit code in this section.
 #-------------------------------------------------------------------------------
 
-current_dir = Path(__file__).resolve().parent
-# Le répertoire 'data' se trouve à la racine du projet (niveau supérieur à app/)
-data_dir = current_dir.parent / 'data'
+if not datastore.DB_PATH.exists():
+    raise SystemExit(
+        f"{datastore.DB_PATH} not found. Run `python migrate_to_duckdb.py` first "
+        "to build the DuckDB store from data/*.tsv."
+    )
 
-# Chargement des données à partir des fichiers TSV
-train_data = utils.load_data(str(data_dir / 'reviews_train.tsv'))
-val_data   = utils.load_data(str(data_dir / 'reviews_val.tsv'))
-test_data  = utils.load_data(str(data_dir / 'reviews_test.tsv'))
+con = datastore.get_connection()
+datastore.init_schema(con)
+
+train_data = datastore.load_reviews(con, 'train')
+val_data = datastore.load_reviews(con, 'val')
+test_data = datastore.load_reviews(con, 'test')
 
 train_texts, train_labels = zip(*((sample['text'], sample['sentiment']) for sample in train_data))
 val_texts, val_labels = zip(*((sample['text'], sample['sentiment']) for sample in val_data))
 test_texts, test_labels = zip(*((sample['text'], sample['sentiment']) for sample in test_data))
 
-dictionary = p1.bag_of_words(train_texts, True)
+# Reuses the vocabulary persisted by the last migration/build instead of
+# rebuilding it from scratch on every run.
+dictionary = datastore.get_or_build_vocabulary(con, train_texts)
 
 train_bow_features = p1.extract_bow_feature_vectors(train_texts, dictionary)
 val_bow_features = p1.extract_bow_feature_vectors(val_texts, dictionary)
